@@ -28,7 +28,7 @@ shared_resources:
   output: sbaOut/output_%j.txt
   error: sbaOut/errors_%j.txt
   output_umask: "0007"
-  # Optional; omit this and all job-specific overrides to skip chmod.
+  # Optional and should not be needed; omit this and all job-specific overrides to skip chmod.
   group_access_path: "DATABASE:/"
   ntasks: 1
   nodes: 1
