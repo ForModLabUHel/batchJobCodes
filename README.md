@@ -1,0 +1,90 @@
+# Batch job codes
+
+## Run a job
+
+1. Navigate into the `batchJobCodes` directory.
+2. Create `config/config.yml` (if there isn't one yet) using the example below. Add a job, a resource tier, shared Slurm settings, and the paths used on the cluster. Leave out `input_directory` for a regular job.
+3. Set `runner_script` to an R script available on the cluster. It is sourced once per chain (array job); job settings are available in its environment, including custom values under `params`.
+4. From the project directory, submit the job:
+
+   ```sh
+   ./submit.sh my_job
+   ```
+
+Example configuration:
+
+```yaml
+jobs:
+  my_job:
+    # Corresponds to an item in section resource_tiers below
+    tier: standard
+    runner_script: PROJECT:r_scripts/run_model.R
+    database: DATABASE:path/to/specific/database
+    # Will create a sequence of 3 jobs. Each new job will run only once the previous one succeeds. You can omit n_sets for regular jobs that are run once.
+    n_sets: 3
+    # Each job will run 4 array jobs that can run in parallel. Each array job has an identifier inside the environment variable $SLURM_ARRAY_TASK_ID. You can extract the value in R using
+    # Sys.getenv("SLURM_ARRAY_TASK_ID"). You can omit n_chains for regular jobs that don't need array jobs.
+    n_chains: 4
+    # Params will be a named list. You can access a param in R using
+    # e.g. params$seed.
+    params:
+      seed: 1234
+
+# The specific resources for a job. These should be set to the optimal values.
+resource_tiers:
+  standard:
+    cpus_per_task: 4
+    mem: 8G
+    time: "01:00:00"
+
+shared_resources:
+  partition: my_partition
+  account: my_account
+  output: output_%j.txt
+  error: errors_%j.txt
+  # output_umask and group_access_path are permissions settings.
+  output_umask: "0007"
+  group_access_path: "DATABASE:/"
+  ntasks: 1
+  nodes: 1
+
+root_paths:
+  PROJECT: /path/to/project
+  DATABASE: /path/to/databases
+```
+
+`tier` selects the Slurm resources; `shared_resources` sets resources and logging shared by jobs. Paths such as `PROJECT:r_scripts/run_model.R` use the named roots in `root_paths`. Set `PROJECT` to the working directory on the cluster and `DATABASE` to the path to databases.
+
+Each `runner_script` should be a job-specific R wrapper: the framework sources it once for each chain, and the wrapper calls your actual analysis code. Job settings are available as R variables in the wrapper's environment; custom settings are in `params`. Slurm variables are available with `Sys.getenv()`. For example, with the configuration above, `r_scripts/run_model.R` could contain:
+
+```r
+source(file.path(project_root, "R", "model.R"))
+
+run_model(
+  set_id = as.integer(Sys.getenv("SET_ID")),
+  chain_id = as.integer(Sys.getenv("SLURM_ARRAY_TASK_ID")),
+  seed = params$seed
+)
+```
+
+Here `model.R` is your own code and defines `run_model()`. Adapt the call and arguments to your analysis.
+
+Each set corresponds to one Slurm job; `n_sets` is the number of jobs in the dependency chain, and each set starts only after the previous one succeeds. `n_chains` is the number of tasks in each job's Slurm array, with one task per chain. If either value is omitted or set to 1 or less, it defaults to one.
+
+Generated job scripts are stored in the user's home directory under `~/batchJobCodesFiles/generated` by default, and Slurm stdout/stderr logs under `~/batchJobCodesFiles/sbaOut`. These are framework files and logs and each user must manage clean-up of these files themselves; your analysis controls where its result files go.To change the base directory, add or update this line in your home `.Renviron` file; `Rscript` reads it when you submit:
+
+```text
+BATCH_JOB_CODES_DIR=/absolute/path/to/batch-job-files
+```
+
+`output_umask` controls default permissions for files created by the job. The optional `group_access_path` names an existing directory (usually the dir the outputs are written to); after the runner finishes successfully, the framework recursively grants the group read/write access (and directory traversal). A job can override this shared path with its own `group_access_path`. Submission requires `Rscript` with the `yaml` package and Slurm's `sbatch`; compute nodes also use `srun` and the R module configured in the job template.
+
+## Project structure
+
+- `submit.sh` validates the project layout, asks R to generate a submission plan, and submits each job with its dependency.
+- `config/config.yml` holds job definitions, named resource tiers, shared Slurm settings, and cluster path roots. It is ignored by Git; `config/config_example.yml` is a template.
+- `r_scripts/create_batch_job.R` loads and validates configuration, resolves paths, and fills placeholders in `slurm/job_template.sh` to create each Slurm script.
+- `r_scripts/create_submission_plan.R` creates one job per set and describes the order in which sets depend on each other.
+- `slurm/job_template.sh` defines the Slurm directives and starts `r_scripts/runner.R`; the generated scripts are written to the output directory described above.
+- `r_scripts/runner.R` loads the selected job configuration, sets up the environment for that chain, and sources the configured custom runner.
+- `tests/` contains the `testthat` tests for configuration, job planning, and related helpers.
