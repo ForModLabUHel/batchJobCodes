@@ -31,14 +31,13 @@ resource_tiers:
     mem: 8G
     time: "01:00:00"
     
- # output_umask and group_access_path are permissions settings.
+ # output_umask is a permissions setting.
 shared_resources:
   partition: my_partition
   account: my_account
   output: output_%j.txt
   error: errors_%j.txt
   output_umask: "0007"
-  group_access_path: "DATABASE:/"
   ntasks: 1
   nodes: 1
 
