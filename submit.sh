@@ -18,6 +18,9 @@ if [ "$#" -ne 1 ]; then
     exit 1
 fi
 
+# Load R module
+module load r-env/452
+
 JOB_NAME="$1"
 
 FRAMEWORK_DIR="$(cd "$(dirname "$0")" && pwd)"
