@@ -16,17 +16,11 @@ Example configuration:
 ```yaml
 jobs:
   my_job:
-    # Corresponds to an item in section resource_tiers below
     tier: standard
     runner_script: PROJECT:r_scripts/run_model.R
     database: DATABASE:path/to/specific/database
-    # Will create a sequence of 3 jobs. Each new job will run only once the previous one succeeds. You can omit n_sets for regular jobs that are run once.
     n_sets: 3
-    # Each job will run 4 array jobs that can run in parallel. Each array job has an identifier inside the environment variable $SLURM_ARRAY_TASK_ID. You can extract the value in R using
-    # Sys.getenv("SLURM_ARRAY_TASK_ID"). You can omit n_chains for regular jobs that don't need array jobs.
     n_chains: 4
-    # Params will be a named list. You can access a param in R using
-    # e.g. params$seed.
     params:
       seed: 1234
 
@@ -36,13 +30,13 @@ resource_tiers:
     cpus_per_task: 4
     mem: 8G
     time: "01:00:00"
-
+    
+ # output_umask and group_access_path are permissions settings.
 shared_resources:
   partition: my_partition
   account: my_account
   output: output_%j.txt
   error: errors_%j.txt
-  # output_umask and group_access_path are permissions settings.
   output_umask: "0007"
   group_access_path: "DATABASE:/"
   ntasks: 1
