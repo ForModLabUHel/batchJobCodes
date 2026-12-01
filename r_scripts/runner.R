@@ -71,8 +71,12 @@ group_access_path <- resolve_group_access_path(
   cfg$root_paths
 )
 
-print("resolved job")
+print("BATCH JOB VARIABLES ------------------------------------------------")
+cat("\n")
 print(resolved_job)
+cat("\n")
+print("--------------------------------------------------------------------")
+cat("\n")
 
 
 # LOAD JOB VARS INTO ENV --------------------------------------------------
@@ -89,8 +93,12 @@ job_env <- list2env(
 
 source(resolved_job$runner_script, local = job_env)
 
-print("group access")
-print(group_access_path)
+if(!is.null(group_access_path)){
+  cat("\n")
+  print("group access")
+  print(group_access_path)
+  cat("\n")
+}
 
 apply_group_access_permissions(group_access_path)
 
