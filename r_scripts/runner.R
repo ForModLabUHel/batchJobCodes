@@ -102,5 +102,10 @@ if(!is.null(group_access_path)){
 
 apply_group_access_permissions(group_access_path)
 
-
-
+cat("\n")
+print("--------------------")
+cat("\n")
+print("DONE")
+cat("\n")
+print("--------------------")
+cat("\n")
