@@ -53,6 +53,37 @@ resolve_root_path <- function(path_spec, roots) {
   file.path(root, rel_path)
 }
 
+select_root_paths <- function(roots, environment = "prod") {
+  if (!is.character(environment) ||
+      length(environment) != 1 ||
+      is.na(environment) ||
+      !environment %in% c("prod", "test")) {
+    stop("Environment must be either 'prod' or 'test'", call. = FALSE)
+  }
+
+  if (environment == "prod") {
+    return(roots)
+  }
+
+  for (root_name in c("PROJECT", "DATABASE")) {
+    test_root_name <- paste0(root_name, "_TEST")
+    test_root <- roots[[test_root_name]]
+    if (!is.character(test_root) ||
+        length(test_root) != 1 ||
+        is.na(test_root) ||
+        !nzchar(test_root)) {
+      stop(
+        "Test environment requires root_paths.", test_root_name,
+        " to be a non-empty path",
+        call. = FALSE
+      )
+    }
+    roots[[root_name]] <- test_root
+  }
+
+  roots
+}
+
 resolve_job_paths <- function(job, roots) {
   
   path_cols <- c(
@@ -322,6 +353,12 @@ create_batch_job <- function(
   }
   
   cfg <- load_job_config(config_file)
+  environment <- extra_values$batch_environment
+  if (is.null(environment)) {
+    environment <- "prod"
+  }
+  roots <- select_root_paths(cfg$root_paths, environment)
+  extra_values$batch_environment <- environment
   
   job <- get_config_entry(
     cfg$jobs,
@@ -341,12 +378,12 @@ create_batch_job <- function(
 
   job <- resolve_job_paths(
     job,
-    cfg$root_paths
+    roots
   )
 
   roots <- setNames(
-    cfg$root_paths,
-    paste0(names(cfg$root_paths), "_ROOT")
+    roots,
+    paste0(names(roots), "_ROOT")
   )
   
   job <- c(job, as.list(roots))

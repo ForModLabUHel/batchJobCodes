@@ -4,24 +4,52 @@ set -euo pipefail
 
 usage() {
     echo "Usage:"
-    echo "  ./submit.sh <job_name>"
+    echo "  ./submit.sh <job_name> [--env prod|test]"
     echo
     echo "Example:"
     echo "  ./submit.sh germany"
+    echo "  ./submit.sh germany --env test"
     echo
     echo "Output directory:"
     echo "  BATCH_JOB_CODES_DIR (optional; defaults to ~/batchJobCodesFiles)"
 }
 
-if [ "$#" -ne 1 ]; then
+if [ "$#" -lt 1 ]; then
+    usage
+    exit 1
+fi
+
+JOB_NAME="$1"
+ENVIRONMENT="prod"
+shift
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --env)
+            if [ "$#" -lt 2 ]; then
+                echo "ERROR: --env requires either 'prod' or 'test'."
+                usage
+                exit 1
+            fi
+            ENVIRONMENT="$2"
+            shift 2
+            ;;
+        *)
+            echo "ERROR: Unknown argument: $1"
+            usage
+            exit 1
+            ;;
+    esac
+done
+
+if [ "$ENVIRONMENT" != "prod" ] && [ "$ENVIRONMENT" != "test" ]; then
+    echo "ERROR: Environment must be 'prod' or 'test'."
     usage
     exit 1
 fi
 
 # Load R module
 module load r-env/452
-
-JOB_NAME="$1"
 
 FRAMEWORK_DIR="$(cd "$(dirname "$0")" && pwd)"
 cd "$FRAMEWORK_DIR"
@@ -54,7 +82,7 @@ do
 done
 
 PLAN_FILE=$(
-    Rscript r_scripts/submit_job.R "$JOB_NAME"
+    Rscript r_scripts/submit_job.R "$JOB_NAME" "$ENVIRONMENT"
 )
 
 if [ ! -f "${PLAN_FILE}" ]; then

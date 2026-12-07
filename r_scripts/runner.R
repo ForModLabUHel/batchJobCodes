@@ -3,6 +3,7 @@
 
 job_name <- Sys.getenv("JOB_NAME")
 framework_dir <- Sys.getenv("BATCH_FRAMEWORK_DIR")
+environment <- Sys.getenv("BATCH_ENVIRONMENT", unset = "prod")
 setID <- Sys.getenv("SET_ID")
 calRunTableFile <- Sys.getenv("CAL_RUN_TABLE_FILE")
 
@@ -64,11 +65,12 @@ if (nzchar(calRunTableFile) && file.exists(calRunTableFile)) {
 # RESOLVE PATHS -----------------------------------------------------------
 
 
-resolved_job <- resolve_job_paths(job, cfg$root_paths)
+roots <- select_root_paths(cfg$root_paths, environment)
+resolved_job <- resolve_job_paths(job, roots)
 group_access_path <- resolve_group_access_path(
   job,
   cfg$shared_resources,
-  cfg$root_paths
+  roots
 )
 
 print("BATCH JOB VARIABLES ------------------------------------------------")

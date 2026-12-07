@@ -36,3 +36,6 @@ shared_resources:
 root_paths:
   DATABASE: /path/to/db
   PROJECT: /path/to/project
+  # Required when submitting with ./submit.sh <job_name> --env test.
+  DATABASE_TEST: /path/to/test-db
+  PROJECT_TEST: /path/to/test-project

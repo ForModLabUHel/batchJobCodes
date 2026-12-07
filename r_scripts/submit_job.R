@@ -6,11 +6,17 @@
 
 args <- commandArgs(trailingOnly = TRUE)
 
-if (length(args) != 1 || !nzchar(args[1])) {
-  stop("A job name is required")
+if (length(args) < 1 ||
+    length(args) > 2 ||
+    !nzchar(args[1])) {
+  stop("Usage: submit_job.R <job_name> [prod|test]")
 }
 
 job_name <- args[1]
+environment <- if (length(args) == 2) args[2] else "prod"
+if (!environment %in% c("prod", "test")) {
+  stop("Environment must be either 'prod' or 'test'")
+}
 config_file <- "config/config.yml"
 
 
@@ -85,7 +91,8 @@ plan <- create_submission_plan(
   job_name = job_name,
   generated_dir = generated_dir,
   config_file = config_file,
-  framework_dir = framework_dir
+  framework_dir = framework_dir,
+  environment = environment
 )
 
 write.table(

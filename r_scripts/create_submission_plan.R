@@ -25,9 +25,11 @@ create_submission_plan <- function(
     job_name,
     generated_dir,
     config_file,
-    framework_dir
+    framework_dir,
+    environment = "prod"
 ) {
   cfg <- load_job_config(config_file)
+  roots <- select_root_paths(cfg$root_paths, environment)
   
   job <- get_config_entry(
     cfg$jobs,
@@ -35,7 +37,7 @@ create_submission_plan <- function(
     "job"
   )
 
-  job <- resolve_job_paths(job, cfg$root_paths)
+  job <- resolve_job_paths(job, roots)
   
   n_sets <- set_job_nParam(job$n_sets)
   n_chains <- set_job_nParam(job$n_chains)
@@ -54,7 +56,8 @@ create_submission_plan <- function(
       reporting_job_name = job$reporting_job,
       init_name = init_name,
       output_prefix = output_prefix,
-      extension = extension
+      extension = extension,
+      environment = environment
     ))
   }
   
@@ -64,7 +67,8 @@ create_submission_plan <- function(
     n_chains,
     generated_dir = generated_dir,
     config_file = config_file,
-    framework_dir
+    framework_dir,
+    environment = environment
   )
 }
 
@@ -100,11 +104,13 @@ create_file_based_submission_plan <- function(
     init_name = "calInit",
     output_prefix = "calOut",
     extension = "rdata",
-    create_job = create_batch_job
+    create_job = create_batch_job,
+    environment = "prod"
 ) {
   cfg <- load_job_config(config_file)
+  roots <- select_root_paths(cfg$root_paths, environment)
   job <- get_config_entry(cfg$jobs, job_name, "job")
-  job <- resolve_job_paths(job, cfg$root_paths)
+  job <- resolve_job_paths(job, roots)
   n_sets <- set_job_nParam(job$n_sets)
   n_chains <- set_job_nParam(job$n_chains)
   init_name <- set_cal_name(
@@ -187,6 +193,7 @@ create_file_based_submission_plan <- function(
       config_file = config_file,
       extra_values = list(
         framework_dir = framework_dir,
+        batch_environment = environment,
         set_id = original_set_id,
         array_spec = set_row$array_spec,
         run_table_file = normalizePath(
@@ -216,6 +223,7 @@ create_file_based_submission_plan <- function(
         config_file = config_file,
         extra_values = list(
           framework_dir = framework_dir,
+          batch_environment = environment,
           set_id = original_set_id,
           array_spec = "1"
         ),
@@ -241,7 +249,8 @@ create_chain_plan <- function(
     n_chains,
     generated_dir,
     config_file,
-    framework_dir
+    framework_dir,
+    environment = "prod"
 ) {
   rows <- vector(
     "list",
@@ -262,6 +271,7 @@ create_chain_plan <- function(
       config_file = config_file,
       extra_values = list(
         framework_dir = framework_dir,
+        batch_environment = environment,
         set_id = set_id,
         array_spec = paste0(
           "1-",

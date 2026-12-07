@@ -11,6 +11,12 @@
    ./submit.sh my_job
    ```
 
+   To use the test roots instead, add `--env test`:
+
+   ```sh
+   ./submit.sh my_job --env test
+   ```
+
 Example configuration:
 
 ```yaml
@@ -46,7 +52,9 @@ root_paths:
   DATABASE: /path/to/databases
 ```
 
-`tier` selects the Slurm resources; `shared_resources` sets resources and logging shared by jobs. Paths such as `PROJECT:r_scripts/run_model.R` use the named roots in `root_paths`. Set `PROJECT` to the working directory on the cluster and `DATABASE` to the path to databases.
+`tier` selects the Slurm resources; `shared_resources` sets resources and logging shared by jobs. Paths such as `PROJECT:r_scripts/run_model.R` use the named roots in `root_paths`. Set `PROJECT` to the production working directory on the cluster and `DATABASE` to the production database path. To enable `--env test`, also define `PROJECT_TEST` and `DATABASE_TEST`; test mode uses those paths for the corresponding `PROJECT:` and `DATABASE:` references and starts the job in `PROJECT_TEST`. Production is the default.
+
+Use the canonical `PROJECT:` and `DATABASE:` prefixes for paths that should follow the selected environment. Explicit references such as `DATABASE_TEST:` always use that root, regardless of `--env`.
 
 Each `runner_script` should be a job-specific R wrapper: the framework sources it once for each chain, and the wrapper calls your actual analysis code. Job settings are available as R variables in the wrapper's environment; custom settings are in `params`. Slurm variables are available with `Sys.getenv()`. For example, with the configuration above, `r_scripts/run_model.R` could contain:
 
@@ -74,7 +82,7 @@ BATCH_JOB_CODES_DIR=/absolute/path/to/batch-job-files
 
 ## Project structure
 
-- `submit.sh` validates the project layout, asks R to generate a submission plan, and submits each job with its dependency.
+- `submit.sh` validates the project layout, asks R to generate a submission plan for the selected environment, and submits each job with its dependency.
 - `config/config.yml` holds job definitions, named resource tiers, shared Slurm settings, and cluster path roots. It is ignored by Git; `config/config_example.yml` is a template.
 - `r_scripts/create_batch_job.R` loads and validates configuration, resolves paths, and fills placeholders in `slurm/job_template.sh` to create each Slurm script.
 - `r_scripts/create_submission_plan.R` creates one job per set and describes the order in which sets depend on each other.

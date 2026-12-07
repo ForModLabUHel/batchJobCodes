@@ -91,6 +91,51 @@ test_that("group access path prefers job override, then shared default", {
   expect_null(resolve_group_access_path(list(), list(), roots))
 })
 
+test_that("test environment selects test project and database roots", {
+  roots <- list(
+    PROJECT = "/production/project",
+    DATABASE = "/production/database",
+    PROJECT_TEST = "/test/project",
+    DATABASE_TEST = "/test/database"
+  )
+
+  test_roots <- select_root_paths(roots, "test")
+
+  expect_equal(test_roots$PROJECT, "/test/project")
+  expect_equal(test_roots$DATABASE, "/test/database")
+  expect_equal(test_roots$PROJECT_TEST, "/test/project")
+  expect_equal(test_roots$DATABASE_TEST, "/test/database")
+  expect_equal(
+    resolve_root_path("DATABASE:denmark", test_roots),
+    file.path("/test/database", "denmark")
+  )
+})
+
+test_that("test environment requires both test roots", {
+  expect_error(
+    select_root_paths(
+      list(PROJECT = "/production/project", DATABASE = "/production/database"),
+      "test"
+    ),
+    "root_paths.PROJECT_TEST"
+  )
+  expect_error(
+    select_root_paths(
+      list(
+        PROJECT = "/production/project",
+        DATABASE = "/production/database",
+        PROJECT_TEST = "/test/project"
+      ),
+      "test"
+    ),
+    "root_paths.DATABASE_TEST"
+  )
+  expect_error(
+    select_root_paths(list(), "staging"),
+    "Environment must be either"
+  )
+})
+
 test_that("group access recursively grants group read and write", {
   skip_on_os("windows")
   output_dir <- make_temp_directory("group-access-output-")
@@ -156,7 +201,11 @@ make_calibration_config <- function(n_sets, n_chains,
     "  ntasks: 1",
     "  nodes: 1",
     "root_paths:",
-    "  TEST: /tmp/test"
+    "  TEST: /tmp/test",
+    "  PROJECT: /production/project",
+    "  DATABASE: /production/database",
+    "  PROJECT_TEST: /test/project",
+    "  DATABASE_TEST: /test/database"
   ), config_file)
 
   config_file
@@ -176,6 +225,61 @@ test_that("configured output umask is rendered in the job script", {
   )
 
   expect_true("umask 0007" %in% readLines(job_file))
+})
+
+test_that("test environment uses test project for generated job working directory", {
+  previous_wd <- setwd(repository_root)
+  on.exit(setwd(previous_wd), add = TRUE)
+  previous_root <- Sys.getenv("BATCH_JOB_CODES_DIR", unset = NA_character_)
+  on.exit({
+    if (is.na(previous_root)) {
+      Sys.unsetenv("BATCH_JOB_CODES_DIR")
+    } else {
+      Sys.setenv(BATCH_JOB_CODES_DIR = previous_root)
+    }
+  }, add = TRUE)
+
+  output_root <- make_temp_directory("test-environment-output-")
+  Sys.setenv(BATCH_JOB_CODES_DIR = output_root)
+  config_file <- make_calibration_config(1, 1)
+  generated_dir <- make_temp_directory("test-environment-jobs-")
+
+  plan <- create_submission_plan(
+    job_name = "calibration",
+    generated_dir = generated_dir,
+    config_file = config_file,
+    framework_dir = repository_root,
+    environment = "test"
+  )
+
+  script <- readLines(plan$job_file[[1]])
+  expect_true('cd "/test/project"' %in% script)
+  expect_true('export BATCH_ENVIRONMENT="test"' %in% script)
+})
+
+test_that("production remains the default generated job environment", {
+  previous_wd <- setwd(repository_root)
+  on.exit(setwd(previous_wd), add = TRUE)
+  previous_root <- Sys.getenv("BATCH_JOB_CODES_DIR", unset = NA_character_)
+  on.exit({
+    if (is.na(previous_root)) {
+      Sys.unsetenv("BATCH_JOB_CODES_DIR")
+    } else {
+      Sys.setenv(BATCH_JOB_CODES_DIR = previous_root)
+    }
+  }, add = TRUE)
+
+  output_root <- make_temp_directory("production-environment-output-")
+  Sys.setenv(BATCH_JOB_CODES_DIR = output_root)
+  job_file <- create_batch_job(
+    job_name = "calibration",
+    generated_dir = make_temp_directory("production-environment-jobs-"),
+    config_file = make_calibration_config(1, 1)
+  )
+
+  script <- readLines(job_file)
+  expect_true('cd "/production/project"' %in% script)
+  expect_true('export BATCH_ENVIRONMENT="prod"' %in% script)
 })
 
 test_that("Slurm logs are placed in the user-specific output directory", {
