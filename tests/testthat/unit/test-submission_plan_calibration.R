@@ -418,6 +418,32 @@ test_that("init-only state creates the full file-based plan", {
   expect_equal(first_script, "calibration|1|1-3")
 })
 
+test_that("complete file-based state reports that no jobs are submitted", {
+  input_directory <- make_calibration_directory(c(
+    "calInit.rdata",
+    "calOut_1_1.rdata",
+    "calOut_1_2.rdata",
+    "calOut_2_1.rdata",
+    "calOut_2_2.rdata"
+  ))
+  config_file <- make_calibration_config(2, 2)
+  generated_dir <- make_temp_directory("cal-plan-output-")
+
+  expect_message(
+    plan <- create_file_based_submission_plan(
+      job_name = "calibration",
+      input_directory = input_directory,
+      generated_dir = generated_dir,
+      config_file = config_file,
+      framework_dir = repository_root,
+      create_job = fake_create_job
+    ),
+    "All calibration sets and chains are complete; no batch jobs were submitted."
+  )
+
+  expect_equal(nrow(plan), 0)
+})
+
 test_that("partial highest set creates partial array and remaining sets", {
   input_directory <- make_calibration_directory(c(
     "calInit.rdata",

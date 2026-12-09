@@ -72,6 +72,8 @@ Here `model.R` is your own code and defines `run_model()`. Adapt the call and ar
 
 Each set corresponds to one Slurm job; `n_sets` is the number of jobs in the dependency chain, and each set starts only after the previous one succeeds. `n_chains` is the number of tasks in each job's Slurm array, with one task per chain. If either value is omitted or set to 1 or less, it defaults to one.
 
+For file-based calibration runs, submitting when all sets and chains are already complete displays a message and does not submit any batch jobs.
+
 Generated job scripts are stored in the user's home directory under `~/batchJobCodesFiles/generated` by default, and Slurm stdout/stderr logs under `~/batchJobCodesFiles/sbaOut`. These are framework files and logs and each user must manage clean-up of these files themselves; your analysis controls where its result files go.To change the base directory, add or update this line in your home `.Renviron` file; `Rscript` reads it when you submit:
 
 ```text

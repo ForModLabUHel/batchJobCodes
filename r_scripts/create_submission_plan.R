@@ -146,6 +146,10 @@ create_file_based_submission_plan <- function(
   )
 
   if (nrow(run_table) == 0) {
+    message(
+      "All calibration sets and chains are complete; ",
+      "no batch jobs were submitted."
+    )
     return(data.frame(
       job_key = character(),
       job_file = character(),
