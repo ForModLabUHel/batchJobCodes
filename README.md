@@ -3,7 +3,7 @@
 ## Run a job
 
 1. Navigate into the `batchJobCodes` directory.
-2. Create `config/config.yml` (if there isn't one yet) using the example below. Add a job, a resource tier, shared Slurm settings, and the paths used on the cluster. Leave out `input_directory` for a regular job.
+2. Create `config/config.yml` (if there isn't one yet) using the example below. Add a job, a resource tier, shared Slurm settings, and the paths used on the cluster. Leave out `input_directory` for a regular job. It is only required for running the file-based jobs (calibration runs).
 3. Set `runner_script` to an R script available on the cluster. It is sourced once per chain (array job); job settings are available in its environment, including custom values under `params`.
 4. From the project directory, submit the job:
 
@@ -21,6 +21,7 @@ Example configuration:
 
 ```yaml
 jobs:
+# Regular job
   my_job:
     tier: standard
     runner_script: PROJECT:r_scripts/run_model.R
@@ -29,7 +30,17 @@ jobs:
     n_chains: 4
     params:
       seed: 1234
-
+# Calibration
+  my_cal_job:  
+    tier: standard
+    runner_script: PROJECT:r_scripts/run_model.R
+    database: DATABASE:path/to/specific/database
+    input_directory: DATABASE:path/to/input/files
+    n_sets: 10
+    n_chains: 21
+    params:
+      seed: 1234
+      nIters:50000
 # The specific resources for a job. These should be set to the optimal values.
 resource_tiers:
   standard:
@@ -50,11 +61,13 @@ shared_resources:
 root_paths:
   PROJECT: /path/to/project
   DATABASE: /path/to/databases
+
+  PROJECT_TEST: /path/to/test/project
+  DATABASE_TEST: /path/to/test/databases
 ```
 
-`tier` selects the Slurm resources; `shared_resources` sets resources and logging shared by jobs. Paths such as `PROJECT:r_scripts/run_model.R` use the named roots in `root_paths`. Set `PROJECT` to the production working directory on the cluster and `DATABASE` to the production database path. To enable `--env test`, also define `PROJECT_TEST` and `DATABASE_TEST`; test mode uses those paths for the corresponding `PROJECT:` and `DATABASE:` references and starts the job in `PROJECT_TEST`. Production is the default.
+`tier` selects the Slurm resources; `shared_resources` sets resources and logging shared by jobs. Paths such as `PROJECT:r_scripts/run_model.R` use the named roots in `root_paths`. Set `PROJECT` to the production working directory on the cluster and `DATABASE` to the production database path. To enable `--env test`, also define `PROJECT_TEST` and `DATABASE_TEST`; test mode uses those paths for the corresponding `PROJECT:` and `DATABASE:` references and starts the job in `PROJECT_TEST`. Production is the default. So you don't need to modify any job paths when testing, just set `PROJECT_TEST` and `DATABASE_TEST` in the `root_paths` section and run with `--env test`.
 
-Use the canonical `PROJECT:` and `DATABASE:` prefixes for paths that should follow the selected environment. Explicit references such as `DATABASE_TEST:` always use that root, regardless of `--env`.
 
 Each `runner_script` should be a job-specific R wrapper: the framework sources it once for each chain, and the wrapper calls your actual analysis code. Job settings are available as R variables in the wrapper's environment; custom settings are in `params`. Slurm variables are available with `Sys.getenv()`. For example, with the configuration above, `r_scripts/run_model.R` could contain:
 
@@ -70,7 +83,7 @@ run_model(
 
 Here `model.R` is your own code and defines `run_model()`. Adapt the call and arguments to your analysis.
 
-Each set corresponds to one Slurm job; `n_sets` is the number of jobs in the dependency chain, and each set starts only after the previous one succeeds. `n_chains` is the number of tasks in each job's Slurm array, with one task per chain. If either value is omitted or set to 1 or less, it defaults to one.
+Each set corresponds to one Slurm job; `n_sets` is the number of jobs in the dependency chain, and each set starts only after the previous one succeeds. `n_chains` is the number of tasks in each job's Slurm array, with one task per chain. If either value is omitted or set to 1 or less, it defaults to one. When canceling a job, it is enough to only cancel the first job in the chain and all the other dependent jobs will be cancelled automatically.  
 
 For file-based calibration runs, submitting when all sets and chains are already complete displays a message and does not submit any batch jobs.
 
@@ -80,7 +93,7 @@ Generated job scripts are stored in the user's home directory under `~/batchJobC
 BATCH_JOB_CODES_DIR=/absolute/path/to/batch-job-files
 ```
 
-`output_umask` controls default permissions for files created by the job. The optional `group_access_path` names an existing directory (usually the dir the outputs are written to); after the runner finishes successfully, the framework recursively grants the group read/write access (and directory traversal). A job can override this shared path with its own `group_access_path`. Submission requires `Rscript` with the `yaml` package and Slurm's `sbatch`; compute nodes also use `srun` and the R module configured in the job template.
+`output_umask` controls default permissions for files created by the job. Submission requires `Rscript` with the `yaml` package and Slurm's `sbatch`; compute nodes also use `srun` and the R module configured in the job template.
 
 ## Project structure
 
